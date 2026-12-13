@@ -1,11 +1,26 @@
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../challenges/catalog.dart';
+import '../challenges/puzzle.dart';
 import '../core/app_state.dart';
-import '../models/training.dart';
-import '../widgets/mode_card.dart';
+import '../core/session.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
+import 'duel_page.dart';
+import 'progress_page.dart';
+import 'session_screen.dart';
 import 'settings_screen.dart';
-import 'training_setup_screen.dart';
-import 'training_screen.dart';
+
+void startSession(BuildContext context, AppState state, SessionConfig config) {
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => SessionScreen(state: state, config: config),
+    ),
+  );
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.state});
@@ -19,342 +34,574 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      _TodayPage(state: widget.state),
-      _ProgressPage(state: widget.state),
-      SettingsScreen(state: widget.state),
-    ];
-    return Scaffold(
-      body: SafeArea(child: pages[_tab]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.grid_view_rounded),
-            label: 'Train',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.insights_rounded),
-            label: 'Progress',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.tune_rounded),
-            label: 'Settings',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TodayPage extends StatelessWidget {
-  const _TodayPage({required this.state});
-
-  final AppState state;
+  static const _tabs = [
+    ('Today', CupertinoIcons.sun_max, CupertinoIcons.sun_max_fill),
+    (
+      'Library',
+      CupertinoIcons.square_grid_2x2,
+      CupertinoIcons.square_grid_2x2_fill,
+    ),
+    ('Duel', CupertinoIcons.person_2, CupertinoIcons.person_2_fill),
+    ('Progress', CupertinoIcons.chart_bar, CupertinoIcons.chart_bar_fill),
+    ('Settings', CupertinoIcons.gear, CupertinoIcons.gear_solid),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: const Icon(Icons.functions_rounded, color: Colors.white),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'NUMERIS',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
+    final s = widget.state;
+    final page = switch (_tab) {
+      0 => TodayPage(state: s, openTab: (t) => setState(() => _tab = t)),
+      1 => LibraryPage(state: s),
+      2 => DuelPage(state: s),
+      3 => ProgressPage(state: s),
+      _ => SettingsScreen(state: s),
+    };
+    void select(int t) => setState(() => _tab = t);
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth >= 820) {
+          return Scaffold(
+            body: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: SizedBox(
+                    width: 232,
+                    child: _Sidebar(
+                      tabs: _tabs,
+                      selected: _tab,
+                      onSelect: select,
                     ),
                   ),
-                  Text('A sharper mind, one minute at a time'),
-                ],
-              ),
-            ),
-            _StreakChip(days: state.streak),
-          ],
-        ),
-        const SizedBox(height: 28),
-        Text(
-          'Ready for a quick boost?',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Choose a workout and keep your mental arithmetic moving.',
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-        const SizedBox(height: 22),
-        ModeCard(
-          title: '60-second boost',
-          subtitle: 'Mixed arithmetic against the clock',
-          icon: Icons.bolt_rounded,
-          accent: const Color(0xFFFF8A4C),
-          onTap: () => _open(
-            context,
-            const TrainingConfig(
-              title: '60-second boost',
-              operations: {
-                MathOperation.addition,
-                MathOperation.subtraction,
-                MathOperation.multiplication,
-                MathOperation.division,
-              },
-              difficulty: 2,
-              questionCount: 999,
-              seconds: 60,
-            ),
-          ),
-        ),
-        ModeCard(
-          title: 'Daily challenge',
-          subtitle: '20 questions that change every day',
-          icon: Icons.calendar_today_rounded,
-          accent: const Color(0xFF5F63E9),
-          onTap: () => _open(
-            context,
-            const TrainingConfig(
-              title: 'Daily challenge',
-              operations: {
-                MathOperation.addition,
-                MathOperation.subtraction,
-                MathOperation.multiplication,
-                MathOperation.division,
-              },
-              difficulty: 2,
-              questionCount: 20,
-            ),
-          ),
-        ),
-        ModeCard(
-          title: 'Math tables',
-          subtitle: 'Build automatic recall from 1 to 12',
-          icon: Icons.grid_4x4_rounded,
-          accent: const Color(0xFF26A980),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  TrainingSetupScreen(state: state, tablesOnly: true),
-            ),
-          ),
-        ),
-        ModeCard(
-          title: 'Personal training',
-          subtitle: 'Choose operations, level, and length',
-          icon: Icons.tune_rounded,
-          accent: const Color(0xFFE4507E),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => TrainingSetupScreen(state: state),
-            ),
-          ),
-        ),
-        ModeCard(
-          title: 'Mistakes workout',
-          subtitle: state.mistakes.isEmpty
-              ? 'No mistakes waiting—great work'
-              : '${state.mistakes.length} questions ready to retry',
-          icon: Icons.replay_circle_filled_rounded,
-          accent: const Color(0xFF3F8DD7),
-          enabled: state.mistakes.isNotEmpty,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => TrainingScreen(
-                state: state,
-                config: TrainingConfig(
-                  title: 'Mistakes workout',
-                  operations: MathOperation.values.toSet(),
-                  questionCount: state.mistakes.length,
                 ),
-                reviewQuestions: List.of(state.mistakes),
-              ),
+                Expanded(
+                  child: SafeArea(
+                    child: KeyedSubtree(key: ValueKey(_tab), child: page),
+                  ),
+                ),
+              ],
             ),
+          );
+        }
+        return Scaffold(
+          body: Stack(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: KeyedSubtree(key: ValueKey(_tab), child: page),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 12),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _TabBar(
+                          tabs: _tabs,
+                          selected: _tab,
+                          onSelect: select,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
+}
 
-  void _open(BuildContext context, TrainingConfig config) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => TrainingScreen(state: state, config: config),
+/// Floating glass sidebar, as in macOS Tahoe.
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<(String, IconData, IconData)> tabs;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Glass(
+      radius: 26,
+      padding: const EdgeInsets.fromLTRB(10, 22, 10, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 22),
+            child: Row(
+              children: [
+                IconTile(CupertinoIcons.sparkles, p.accent, size: 28),
+                const SizedBox(width: 10),
+                Text('Numeris', style: Txt.headline(context)),
+              ],
+            ),
+          ),
+          for (var i = 0; i < tabs.length; i++)
+            Pressable(
+              onTap: () => onSelect(i),
+              pressedScale: 1,
+              pressedOpacity: .6,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: i == selected ? squircle(12, color: p.fill) : null,
+                child: Row(
+                  children: [
+                    Icon(
+                      i == selected ? tabs[i].$3 : tabs[i].$2,
+                      size: 18,
+                      color: p.accent,
+                    ),
+                    const SizedBox(width: 11),
+                    Text(
+                      tabs[i].$1,
+                      style: Txt.body(context).copyWith(
+                        fontSize: 15,
+                        fontWeight: i == selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              '${catalog.length} challenges',
+              style: Txt.secondary(context).copyWith(fontSize: 13),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StreakChip extends StatelessWidget {
-  const _StreakChip({required this.days});
-  final int days;
+/// Floating glass capsule tab bar, as in iOS 26.
+class _TabBar extends StatelessWidget {
+  const _TabBar({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<(String, IconData, IconData)> tabs;
+  final int selected;
+  final ValueChanged<int> onSelect;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFE9D7),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      children: [
-        const Icon(
-          Icons.local_fire_department_rounded,
-          color: Color(0xFFF17635),
-          size: 20,
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Glass(
+      capsule: true,
+      padding: const EdgeInsets.all(4),
+      child: SizedBox(
+        height: 58,
+        child: Row(
+          children: [
+            for (var i = 0; i < tabs.length; i++)
+              Expanded(
+                child: Pressable(
+                  onTap: () => onSelect(i),
+                  pressedScale: .92,
+                  pressedOpacity: .8,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    decoration: ShapeDecoration(
+                      color: i == selected ? p.fill : Colors.transparent,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          i == selected ? tabs[i].$3 : tabs[i].$2,
+                          size: 22,
+                          color: i == selected ? p.accent : p.text,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tabs[i].$1,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.1,
+                            color: i == selected ? p.accent : p.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
-        const SizedBox(width: 4),
-        Text(
-          '$days',
-          style: const TextStyle(
-            color: Color(0xFF8B431E),
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-class _ProgressPage extends StatelessWidget {
-  const _ProgressPage({required this.state});
+// ---------------------------------------------------------------- today
+
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const _days = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+class TodayPage extends StatelessWidget {
+  const TodayPage({super.key, required this.state, required this.openTab});
+
+  final AppState state;
+  final ValueChanged<int> openTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final now = DateTime.now();
+    final daily = SessionConfig.dailyChallenges(
+      now,
+    ).map((id) => catalogById[id]!).toList();
+    final dailyScore = state.daily[state.today];
+    final r = Random(now.year * 1000 + now.month * 40 + now.day);
+    final fresh = shuffled(r, catalog.where((c) => !daily.contains(c)))
+      ..sort(
+        (a, b) => (state.plays[a.id] ?? 0).compareTo(state.plays[b.id] ?? 0),
+      );
+    return TabPage(
+      title: 'Today',
+      subtitle:
+          '${_days[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
+      trailing: state.streak > 0
+          ? Pill(
+              '${state.streak} day${state.streak == 1 ? '' : 's'}',
+              color: const Color(0xFFFF9500),
+              icon: CupertinoIcons.flame_fill,
+            )
+          : null,
+      children: [
+        Panel(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Daily Workout', style: Txt.title(context)),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Same puzzles for everyone today — compare scores.',
+                          style: Txt.secondary(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (dailyScore != null)
+                    Pill(
+                      '$dailyScore%',
+                      color: p.success,
+                      icon: CupertinoIcons.checkmark_alt,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final c in daily)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Row(
+                    children: [
+                      IconTile(c.icon, c.skill.color, size: 24),
+                      const SizedBox(width: 11),
+                      Expanded(child: Text(c.title, style: Txt.body(context))),
+                      Text(c.skill.label, style: Txt.secondary(context)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Button(
+                dailyScore == null ? 'Start Workout' : 'Play Again',
+                primary: dailyScore == null,
+                icon: CupertinoIcons.play_fill,
+                onTap: () =>
+                    startSession(context, state, SessionConfig.daily(now)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Section(
+          header: 'Quick start',
+          children: [
+            ListRow(
+              leading: const IconTile(
+                CupertinoIcons.bolt_fill,
+                Color(0xFFFF9500),
+              ),
+              title: '60-Second Sprint',
+              subtitle: 'Quick-fire mix against the clock',
+              onTap: () => startSession(context, state, SessionConfig.sprint()),
+            ),
+            ListRow(
+              leading: const IconTile(
+                CupertinoIcons.shuffle,
+                Color(0xFF5856D6),
+              ),
+              title: 'Surprise Mix',
+              subtitle: 'Eight random challenges',
+              onTap: () =>
+                  startSession(context, state, SessionConfig.surprise()),
+            ),
+            ListRow(
+              leading: const IconTile(
+                CupertinoIcons.person_2_fill,
+                Color(0xFFFF2D55),
+              ),
+              title: 'Duel',
+              subtitle: 'Same puzzles, two players, one winner',
+              onTap: () => openTab(2),
+            ),
+          ],
+        ),
+        Section(
+          header: 'Try something new',
+          children: [
+            for (final c in fresh.take(3))
+              ListRow(
+                leading: IconTile(c.icon, c.skill.color),
+                title: c.title,
+                subtitle: c.blurb,
+                onTap: () => showChallenge(context, state, c),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- library
+
+class LibraryPage extends StatefulWidget {
+  const LibraryPage({super.key, required this.state});
+
   final AppState state;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      Text(
-        'Your progress',
-        style: Theme.of(
-          context,
-        ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 8),
-      const Text('A simple record of consistent practice.'),
-      const SizedBox(height: 24),
-      Row(
-        children: [
-          Expanded(
-            child: _StatCard(
-              label: 'Sessions',
-              value: '${state.sessions}',
-              icon: Icons.flag_rounded,
-            ),
+  State<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends State<LibraryPage> {
+  Skill? _filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final skills = _filter == null ? Skill.values : [_filter!];
+    return TabPage(
+      title: 'Library',
+      subtitle: '${catalog.length} challenges',
+      children: [
+        Segmented<String>(
+          value: _filter?.name ?? 'all',
+          items: {'all': 'All', for (final s in Skill.values) s.name: s.label},
+          onChanged: (v) => setState(
+            () => _filter = v == 'all' ? null : Skill.values.byName(v),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _StatCard(
-              label: 'Accuracy',
-              value: '${state.accuracy}%',
-              icon: Icons.gps_fixed_rounded,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: _StatCard(
-              label: 'Correct',
-              value: '${state.totalCorrect}',
-              icon: Icons.check_circle_rounded,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _StatCard(
-              label: 'Day streak',
-              value: '${state.streak}',
-              icon: Icons.local_fire_department_rounded,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 28),
-      Text(
-        'Keep going',
-        style: Theme.of(
-          context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 12),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        const SizedBox(height: 22),
+        for (final skill in skills)
+          Section(
+            header: skill.label,
             children: [
-              const Icon(Icons.auto_graph_rounded, size: 36),
-              const SizedBox(height: 14),
-              Text(
-                state.sessions == 0
-                    ? 'Complete your first workout'
-                    : 'Consistency beats intensity',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              for (final c in catalog.where((c) => c.skill == skill))
+                ListRow(
+                  leading: IconTile(c.icon, skill.color),
+                  title: c.title,
+                  subtitle: c.blurb,
+                  trailing: Text(
+                    'Level ${widget.state.levelOf(c.id)}',
+                    style: Txt.secondary(context).copyWith(color: p.tertiary),
+                  ),
+                  onTap: () => showChallenge(context, widget.state, c),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+Future<void> showChallenge(
+  BuildContext context,
+  AppState state,
+  ChallengeType c,
+) => showModalBottomSheet<void>(
+  context: context,
+  backgroundColor: Colors.transparent,
+  isScrollControlled: true,
+  builder: (sheetContext) =>
+      _ChallengeSheet(state: state, type: c, parent: context),
+);
+
+class _ChallengeSheet extends StatefulWidget {
+  const _ChallengeSheet({
+    required this.state,
+    required this.type,
+    required this.parent,
+  });
+
+  final AppState state;
+  final ChallengeType type;
+  final BuildContext parent;
+
+  @override
+  State<_ChallengeSheet> createState() => _ChallengeSheetState();
+}
+
+class _ChallengeSheetState extends State<_ChallengeSheet> {
+  late int _level = widget.state.levelOf(widget.type.id);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final c = widget.type;
+    final best = widget.state.best[c.id];
+    final plays = widget.state.plays[c.id] ?? 0;
+    return Readable(
+      maxWidth: 520,
+      alignment: Alignment.bottomCenter,
+      child: Container(
+        margin: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+        decoration: squircle(
+          34,
+          color: p.bg,
+          shadows: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .18),
+              blurRadius: 40,
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: p.tertiary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  IconTile(c.icon, c.skill.color, size: 48),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.title, style: Txt.title(context)),
+                        const SizedBox(height: 3),
+                        Text(c.blurb, style: Txt.secondary(context)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Pill(c.skill.label, color: c.skill.color),
+                  Pill('${c.count} puzzles'),
+                  if (plays > 0) Pill('Played $plays×'),
+                  if (best != null) Pill('Best $best%'),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Text('Level', style: Txt.headline(context)),
+              const SizedBox(height: 8),
+              Segmented<int>(
+                value: _level,
+                items: {for (var l = 1; l <= 5; l++) l: '$l'},
+                onChanged: (v) => setState(() => _level = v),
               ),
               const SizedBox(height: 6),
               Text(
-                state.sessions == 0
-                    ? 'Your scores and streak will appear here.'
-                    : 'A short daily session is enough to keep arithmetic facts fresh.',
+                'Score 80% or more to level up automatically.',
+                style: Txt.secondary(context),
+              ),
+              const SizedBox(height: 20),
+              Button(
+                'Play',
+                icon: CupertinoIcons.play_fill,
+                onTap: () {
+                  widget.state.setLevel(c.id, _level);
+                  Navigator.of(context).pop();
+                  startSession(
+                    widget.parent,
+                    widget.state,
+                    SessionConfig.practice(c),
+                  );
+                },
               ),
             ],
           ),
         ),
       ),
-    ],
-  );
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 18),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          Text(label),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }

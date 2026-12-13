@@ -1,14 +1,48 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 
-import '../models/training.dart';
+import '../challenges/catalog.dart';
+import '../challenges/puzzle.dart';
+import 'session.dart';
 import 'persistence.dart';
+
+class Mistake {
+  const Mistake({
+    required this.challenge,
+    required this.question,
+    required this.answer,
+    this.explanation,
+  });
+
+  final String challenge;
+  final String question;
+  final String answer;
+  final String? explanation;
+
+  Map<String, Object?> toJson() => {
+    'challenge': challenge,
+    'question': question,
+    'answer': answer,
+    'explanation': explanation,
+  };
+
+  static Mistake? fromJson(Object? raw) {
+    if (raw is! Map || raw['question'] is! String) return null;
+    return Mistake(
+      challenge: raw['challenge'] as String? ?? '',
+      question: raw['question'] as String,
+      answer: raw['answer'] as String? ?? '',
+      explanation: raw['explanation'] as String?,
+    );
+  }
+}
 
 class AppState extends ChangeNotifier {
   static const _key = 'app_state';
 
-  bool darkMode = false;
+  ThemeMode themeMode = ThemeMode.system;
   bool haptics = !kIsWeb;
   bool showTimer = true;
   int sessions = 0;
@@ -16,17 +50,47 @@ class AppState extends ChangeNotifier {
   int totalAnswered = 0;
   int streak = 0;
   String? lastTrainingDay;
-  final List<MathQuestion> mistakes = [];
+
+  final Map<String, int> levels = {};
+  final Map<String, int> plays = {};
+  final Map<String, int> best = {};
+  final Map<String, int> skillCorrect = {};
+  final Map<String, int> skillAnswered = {};
+  final List<Mistake> mistakes = [];
+
+  /// Daily workout results, by date key.
+  final Map<String, int> daily = {};
+
+  String player1 = 'Player 1';
+  String player2 = 'Player 2';
+  final Map<String, int> duelWins = {};
 
   int get accuracy =>
       totalAnswered == 0 ? 0 : (totalCorrect * 100 / totalAnswered).round();
+
+  int levelOf(String id) => levels[id] ?? 1;
+
+  int skillAccuracy(Skill s) {
+    final a = skillAnswered[s.name] ?? 0;
+    return a == 0 ? -1 : ((skillCorrect[s.name] ?? 0) * 100 / a).round();
+  }
+
+  static String dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String get today => dayKey(DateTime.now());
 
   Future<void> load() async {
     try {
       final raw = await readValue(_key);
       if (raw == null || raw.isEmpty) return;
       final json = jsonDecode(raw) as Map<String, dynamic>;
-      darkMode = json['darkMode'] as bool? ?? false;
+      final mode = json['themeMode'] as String?;
+      themeMode = ThemeMode.values.firstWhere(
+        (m) => m.name == mode,
+        orElse: () =>
+            json['darkMode'] == true ? ThemeMode.dark : ThemeMode.system,
+      );
       haptics = kIsWeb ? false : (json['haptics'] as bool? ?? true);
       showTimer = json['showTimer'] as bool? ?? true;
       sessions = json['sessions'] as int? ?? 0;
@@ -34,18 +98,35 @@ class AppState extends ChangeNotifier {
       totalAnswered = json['totalAnswered'] as int? ?? 0;
       streak = json['streak'] as int? ?? 0;
       lastTrainingDay = json['lastTrainingDay'] as String?;
-      mistakes.addAll(
-        (json['mistakes'] as List<dynamic>? ?? []).map(
-          (item) => MathQuestion.fromJson(item as Map<String, dynamic>),
-        ),
-      );
+      player1 = json['player1'] as String? ?? player1;
+      player2 = json['player2'] as String? ?? player2;
+      void readMap(String key, Map<String, int> into) {
+        final m = json[key];
+        if (m is Map) {
+          for (final e in m.entries) {
+            if (e.value is int) into['${e.key}'] = e.value as int;
+          }
+        }
+      }
+
+      readMap('levels', levels);
+      readMap('plays', plays);
+      readMap('best', best);
+      readMap('skillCorrect', skillCorrect);
+      readMap('skillAnswered', skillAnswered);
+      readMap('daily', daily);
+      readMap('duelWins', duelWins);
+      for (final m in json['mistakes'] as List<dynamic>? ?? const []) {
+        final parsed = Mistake.fromJson(m);
+        if (parsed != null) mistakes.add(parsed);
+      }
     } on Object {
       // Corrupt or unavailable storage should never prevent app startup.
     }
   }
 
-  void setDarkMode(bool value) {
-    darkMode = value;
+  void setThemeMode(ThemeMode value) {
+    themeMode = value;
     _changed();
   }
 
@@ -59,46 +140,107 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setPlayers(String a, String b) {
+    player1 = a.trim().isEmpty ? 'Player 1' : a.trim();
+    player2 = b.trim().isEmpty ? 'Player 2' : b.trim();
+    _changed();
+  }
+
+  void recordDuelWin(String? name) {
+    if (name != null) duelWins[name] = (duelWins[name] ?? 0) + 1;
+    _changed();
+  }
+
+  void clearMistakes() {
+    mistakes.clear();
+    _changed();
+  }
+
   void clearProgress() {
     sessions = 0;
     totalCorrect = 0;
     totalAnswered = 0;
     streak = 0;
     lastTrainingDay = null;
+    for (final m in [
+      levels,
+      plays,
+      best,
+      skillCorrect,
+      skillAnswered,
+      daily,
+      duelWins,
+    ]) {
+      m.clear();
+    }
     mistakes.clear();
     _changed();
   }
 
-  void recordSession(SessionResult result, List<MathQuestion> wrong) {
+  /// Returns the new level when a practice session changed it.
+  int? recordSession(
+    SessionResult result, {
+    bool adaptive = false,
+    bool isDaily = false,
+  }) {
     sessions++;
     totalCorrect += result.correct;
     totalAnswered += result.total;
-    for (final question in wrong) {
-      if (!mistakes.any((item) => item.prompt == question.prompt)) {
-        mistakes.add(question);
+    for (final item in result.items) {
+      final skill = catalogById[item.challenge]?.skill.name;
+      if (skill != null) {
+        skillAnswered[skill] = (skillAnswered[skill] ?? 0) + 1;
+        if (item.correct) skillCorrect[skill] = (skillCorrect[skill] ?? 0) + 1;
+      }
+      if (!item.correct && item.question.isNotEmpty) {
+        mistakes.removeWhere((m) => m.question == item.question);
+        mistakes.insert(
+          0,
+          Mistake(
+            challenge: item.challenge,
+            question: item.question,
+            answer: item.answer,
+            explanation: item.explanation,
+          ),
+        );
       }
     }
-    if (mistakes.length > 100) mistakes.removeRange(0, mistakes.length - 100);
+    if (mistakes.length > 60) mistakes.removeRange(60, mistakes.length);
+    for (final id in result.items.map((i) => i.challenge).toSet()) {
+      plays[id] = (plays[id] ?? 0) + 1;
+    }
+    if (isDaily) daily[today] = result.accuracy;
+
+    int? newLevel;
+    final ids = result.items.map((i) => i.challenge).toSet();
+    if (adaptive && ids.length == 1 && result.total > 0) {
+      final id = ids.single;
+      best[id] = (best[id] ?? 0) > result.accuracy
+          ? best[id]!
+          : result.accuracy;
+      final current = levelOf(id);
+      if (result.accuracy >= 80 && current < 5) newLevel = current + 1;
+      if (result.accuracy < 50 && current > 1) newLevel = current - 1;
+      if (newLevel != null) levels[id] = newLevel;
+    }
     _updateStreak();
     _changed();
+    return newLevel;
   }
 
-  void resolveMistake(MathQuestion question) {
-    mistakes.removeWhere((item) => item.prompt == question.prompt);
+  void setLevel(String id, int level) {
+    levels[id] = level.clamp(1, 5);
     _changed();
   }
 
   void _updateStreak() {
     final now = DateTime.now();
-    final today = _day(now);
-    if (lastTrainingDay == today) return;
-    final yesterday = _day(now.subtract(const Duration(days: 1)));
+    final day = dayKey(now);
+    if (lastTrainingDay == day) return;
+    final yesterday = dayKey(now.subtract(const Duration(days: 1)));
     streak = lastTrainingDay == yesterday ? streak + 1 : 1;
-    lastTrainingDay = today;
+    lastTrainingDay = day;
   }
-
-  String _day(DateTime value) =>
-      '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
   void _changed() {
     notifyListeners();
@@ -107,7 +249,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _save() async {
     final value = jsonEncode({
-      'darkMode': darkMode,
+      'themeMode': themeMode.name,
       'haptics': haptics,
       'showTimer': showTimer,
       'sessions': sessions,
@@ -115,7 +257,16 @@ class AppState extends ChangeNotifier {
       'totalAnswered': totalAnswered,
       'streak': streak,
       'lastTrainingDay': lastTrainingDay,
-      'mistakes': mistakes.map((item) => item.toJson()).toList(),
+      'levels': levels,
+      'plays': plays,
+      'best': best,
+      'skillCorrect': skillCorrect,
+      'skillAnswered': skillAnswered,
+      'daily': daily,
+      'player1': player1,
+      'player2': player2,
+      'duelWins': duelWins,
+      'mistakes': mistakes.map((m) => m.toJson()).toList(),
     });
     try {
       await writeValue(_key, value);

@@ -1,78 +1,106 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
+import '../challenges/catalog.dart';
 import '../core/app_state.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state});
+
   final AppState state;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      Text(
-        'Settings',
-        style: Theme.of(
-          context,
-        ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 24),
-      Card(
-        child: Column(
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return TabPage(
+      title: 'Settings',
+      children: [
+        Section(
+          header: 'Appearance',
           children: [
-            SwitchListTile(
-              secondary: const Icon(Icons.dark_mode_outlined),
-              title: const Text('Dark mode'),
-              subtitle: const Text('Use a darker colour palette'),
-              value: state.darkMode,
-              onChanged: state.setDarkMode,
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              secondary: const Icon(Icons.vibration_rounded),
-              title: const Text('Haptic feedback'),
-              subtitle: const Text('Feel taps and answer feedback'),
-              value: state.haptics,
-              onChanged: kIsWeb ? null : state.setHaptics,
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              secondary: const Icon(Icons.timer_outlined),
-              title: const Text('Show timer'),
-              subtitle: const Text('Display elapsed or remaining time'),
-              value: state.showTimer,
-              onChanged: state.setShowTimer,
+            Padding(
+              padding: const EdgeInsets.all(13),
+              child: Segmented<ThemeMode>(
+                value: state.themeMode,
+                items: const {
+                  ThemeMode.system: 'Automatic',
+                  ThemeMode.light: 'Light',
+                  ThemeMode.dark: 'Dark',
+                },
+                onChanged: state.setThemeMode,
+              ),
             ),
           ],
         ),
-      ),
-      const SizedBox(height: 24),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.delete_outline_rounded),
-          title: const Text('Reset progress'),
-          subtitle: const Text('Remove scores, streaks, and saved mistakes'),
-          onTap: () => _confirmReset(context),
+        Section(
+          header: 'Practice',
+          children: [
+            ListRow(
+              leading: const IconTile(CupertinoIcons.timer, Color(0xFF8E8E93)),
+              title: 'Show timer',
+              trailing: CupertinoSwitch(
+                value: state.showTimer,
+                activeTrackColor: p.success,
+                onChanged: state.setShowTimer,
+              ),
+            ),
+            if (!kIsWeb)
+              ListRow(
+                leading: const IconTile(
+                  CupertinoIcons.waveform,
+                  Color(0xFF8E8E93),
+                ),
+                title: 'Haptic feedback',
+                trailing: CupertinoSwitch(
+                  value: state.haptics,
+                  activeTrackColor: p.success,
+                  onChanged: state.setHaptics,
+                ),
+              ),
+          ],
+          footer:
+              'On a computer you can type answers, press Return to check, and 1–5 to pick an option.',
         ),
-      ),
-      const SizedBox(height: 24),
-      const Center(child: Text('Numeris 1.0 · Private and offline')),
-    ],
-  );
+        Section(
+          header: 'Data',
+          footer: 'Everything is stored on this device only.',
+          children: [
+            ListRow(
+              leading: const IconTile(CupertinoIcons.trash, Color(0xFFFF3B30)),
+              title: 'Reset all progress',
+              chevron: false,
+              onTap: () => _confirmReset(context),
+            ),
+          ],
+        ),
+        Center(
+          child: Text(
+            'Numeris 2.0 · ${catalog.length} challenges · offline',
+            style: Txt.secondary(context),
+          ),
+        ),
+      ],
+    );
+  }
 
   Future<void> _confirmReset(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCupertinoDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CupertinoAlertDialog(
         title: const Text('Reset all progress?'),
-        content: const Text('This cannot be undone.'),
+        content: const Text(
+          'Scores, levels, streaks, duel wins and mistakes will be removed. This cannot be undone.',
+        ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          CupertinoDialogAction(
+            isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Reset'),
           ),

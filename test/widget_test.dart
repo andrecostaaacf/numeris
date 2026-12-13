@@ -3,13 +3,12 @@ import 'package:numeris/core/app_state.dart';
 import 'package:numeris/main.dart';
 
 void main() {
-  testWidgets('home exposes the main training modes', (tester) async {
+  testWidgets('home shows today with the daily workout', (tester) async {
     await tester.pumpWidget(NumerisApp(state: AppState()));
+    await tester.pumpAndSettle();
 
-    expect(find.text('NUMERIS'), findsOneWidget);
-    expect(find.text('60-second boost'), findsOneWidget);
-    expect(find.text('Daily challenge'), findsOneWidget);
-    expect(find.text('Math tables'), findsOneWidget);
-    expect(find.text('Personal training'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Daily Workout'), findsOneWidget);
+    expect(find.text('60-Second Sprint'), findsOneWidget);
   });
 }
