@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 /// The four families every challenge belongs to.
-enum Skill { math, memory, focus, logic }
+enum Skill { math, words, memory, focus, logic, spatial }
 
 extension SkillText on Skill {
   String get label => switch (this) {
     Skill.math => 'Math',
+    Skill.words => 'Words',
+    Skill.spatial => 'Spatial',
     Skill.memory => 'Memory',
     Skill.focus => 'Focus',
     Skill.logic => 'Logic',
@@ -53,13 +55,22 @@ class NumericAnswer extends Answer {
 }
 
 class ChoiceAnswer extends Answer {
-  const ChoiceAnswer(this.options, this.correct, {this.compact = false});
+  const ChoiceAnswer(
+    this.options,
+    this.correct, {
+    this.compact = false,
+    this.render,
+  });
 
   final List<String> options;
   final int correct;
 
   /// Lay options out in one row (Yes / No, ← / →).
   final bool compact;
+
+  /// Draws an option as a picture instead of text (matrices, rotations).
+  final Widget Function(BuildContext context, String option, Color color)?
+  render;
 }
 
 /// The puzzle draws its own board and reports when it is finished.
@@ -91,7 +102,7 @@ class Puzzle {
 
   String get correctText => switch (answer) {
     NumericAnswer a => a.value,
-    ChoiceAnswer a => a.options[a.correct],
+    ChoiceAnswer a => a.render != null ? 'the picture' : a.options[a.correct],
     InteractiveAnswer a => a.solution,
   };
 }
@@ -141,6 +152,7 @@ ChoiceAnswer choices(
   int count = 4,
   bool compact = false,
   bool keepOrder = false,
+  Widget Function(BuildContext, String, Color)? render,
 }) {
   final options = <String>[correct];
   for (final d in distractors) {
@@ -148,8 +160,20 @@ ChoiceAnswer choices(
     if (!options.contains(d)) options.add(d);
   }
   if (!keepOrder) options.shuffle(r);
-  return ChoiceAnswer(options, options.indexOf(correct), compact: compact);
+  return ChoiceAnswer(
+    options,
+    options.indexOf(correct),
+    compact: compact,
+    render: render,
+  );
 }
+
+/// Yes / No / Can't tell, for deductions. [answer]: 0 yes, 1 no, 2 can't tell.
+ChoiceAnswer yesNoCant(int answer) =>
+    ChoiceAnswer(const ['Yes', 'No', "Can't tell"], answer, compact: true);
+
+String capitalise(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 ChoiceAnswer yesNo(bool yes) =>
     ChoiceAnswer(const ['Yes', 'No'], yes ? 0 : 1, compact: true);

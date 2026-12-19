@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../challenges/catalog.dart';
 import '../challenges/puzzle.dart';
+import '../challenges/workouts.dart';
 import '../core/app_state.dart';
 import '../core/session.dart';
 import '../ui/theme.dart';
@@ -13,6 +14,7 @@ import 'duel_page.dart';
 import 'progress_page.dart';
 import 'session_screen.dart';
 import 'settings_screen.dart';
+import 'workouts_page.dart';
 
 void startSession(BuildContext context, AppState state, SessionConfig config) {
   Navigator.of(context).push(
@@ -37,6 +39,11 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _tabs = [
     ('Today', CupertinoIcons.sun_max, CupertinoIcons.sun_max_fill),
     (
+      'Workouts',
+      CupertinoIcons.rectangle_stack,
+      CupertinoIcons.rectangle_stack_fill,
+    ),
+    (
       'Library',
       CupertinoIcons.square_grid_2x2,
       CupertinoIcons.square_grid_2x2_fill,
@@ -51,9 +58,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.state;
     final page = switch (_tab) {
       0 => TodayPage(state: s, openTab: (t) => setState(() => _tab = t)),
-      1 => LibraryPage(state: s),
-      2 => DuelPage(state: s),
-      3 => ProgressPage(state: s),
+      1 => WorkoutsPage(state: s),
+      2 => LibraryPage(state: s),
+      3 => DuelPage(state: s),
+      4 => ProgressPage(state: s),
       _ => SettingsScreen(state: s),
     };
     void select(int t) => setState(() => _tab = t);
@@ -402,7 +410,23 @@ class TodayPage extends StatelessWidget {
               ),
               title: 'Duel',
               subtitle: 'Same puzzles, two players, one winner',
-              onTap: () => openTab(2),
+              onTap: () => openTab(3),
+            ),
+          ],
+        ),
+        Section(
+          header: 'Workouts for today',
+          children: [
+            for (final w in shuffled(r, workouts).take(3))
+              WorkoutRow(state: state, workout: w),
+            ListRow(
+              leading: IconTile(
+                CupertinoIcons.rectangle_stack_fill,
+                p.secondary,
+              ),
+              title: 'All workouts',
+              subtitle: '${workouts.length} mixes of words, numbers or both',
+              onTap: () => openTab(1),
             ),
           ],
         ),
@@ -445,12 +469,35 @@ class _LibraryPageState extends State<LibraryPage> {
       title: 'Library',
       subtitle: '${catalog.length} challenges',
       children: [
-        Segmented<String>(
-          value: _filter?.name ?? 'all',
-          items: {'all': 'All', for (final s in Skill.values) s.name: s.label},
-          onChanged: (v) => setState(
-            () => _filter = v == 'all' ? null : Skill.values.byName(v),
-          ),
+        Wrap(
+          runSpacing: 8,
+          children: [
+            for (final s in <Skill?>[null, ...Skill.values])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Pressable(
+                  onTap: () => setState(() => _filter = s),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 8,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: _filter == s ? (s?.color ?? p.accent) : p.fill,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      s?.label ?? 'All',
+                      style: Txt.secondary(context).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: _filter == s ? Colors.white : p.text,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 22),
         for (final skill in skills)

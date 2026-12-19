@@ -87,6 +87,8 @@ class Palette {
 extension SkillStyle on Skill {
   Color get color => switch (this) {
     Skill.math => const Color(0xFF007AFF),
+    Skill.words => const Color(0xFFFF2D55),
+    Skill.spatial => const Color(0xFF30B0C7),
     Skill.memory => const Color(0xFFAF52DE),
     Skill.focus => const Color(0xFFFF9500),
     Skill.logic => const Color(0xFF34C759),
@@ -94,6 +96,8 @@ extension SkillStyle on Skill {
 
   IconData get icon => switch (this) {
     Skill.math => CupertinoIcons.number,
+    Skill.words => CupertinoIcons.textformat,
+    Skill.spatial => CupertinoIcons.cube,
     Skill.memory => CupertinoIcons.square_stack_3d_up_fill,
     Skill.focus => CupertinoIcons.scope,
     Skill.logic => CupertinoIcons.lightbulb_fill,

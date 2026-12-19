@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../challenges/catalog.dart';
 import '../challenges/puzzle.dart';
+import '../challenges/workouts.dart';
 
 class SessionConfig {
   const SessionConfig({
@@ -68,6 +69,30 @@ class SessionConfig {
     );
   }
 
+  /// A curated group. Timed ones draw from the pool until the clock stops;
+  /// the others interleave [Workout.perChallenge] puzzles of each challenge.
+  factory SessionConfig.workout(Workout w) {
+    final r = Random();
+    if (w.timed) {
+      return SessionConfig(
+        title: w.title,
+        seed: r.nextInt(1 << 31),
+        pool: w.challenges,
+        seconds: w.seconds,
+        level: w.level,
+        count: 999,
+      );
+    }
+    return SessionConfig(
+      title: w.title,
+      seed: r.nextInt(1 << 31),
+      plan: [
+        for (var i = 0; i < w.perChallenge; i++) ...shuffled(r, w.challenges),
+      ],
+      level: w.level,
+    );
+  }
+
   /// Same for everyone on the same date, so partners can compare.
   factory SessionConfig.daily(DateTime date) {
     final seed = date.year * 10000 + date.month * 100 + date.day;
@@ -87,7 +112,7 @@ class SessionConfig {
   static List<String> dailyChallenges(DateTime date) {
     final r = Random(date.year * 10000 + date.month * 100 + date.day);
     final picks = <String>[];
-    for (final skill in shuffled(r, Skill.values)) {
+    for (final skill in shuffled(r, Skill.values).take(5)) {
       picks.add(
         pick(
           r,
@@ -95,11 +120,6 @@ class SessionConfig {
         ).id,
       );
     }
-    final extra = shuffled(
-      r,
-      catalog.where((c) => !picks.contains(c.id) && c.id != 'sudoku'),
-    );
-    picks.add(extra.first.id);
     return picks;
   }
 

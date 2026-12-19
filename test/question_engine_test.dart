@@ -80,7 +80,13 @@ void main() {
         }
         for (var r0 = 0; r0 < n; r0 += br) {
           for (var c0 = 0; c0 < n; c0 += bc) {
-            expect(unique([for (var a = 0; a < br; a++) for (var b = 0; b < bc; b++) sol[(r0 + a) * n + c0 + b]]), isTrue);
+            expect(
+              unique([
+                for (var a = 0; a < br; a++)
+                  for (var b = 0; b < bc; b++) sol[(r0 + a) * n + c0 + b],
+              ]),
+              isTrue,
+            );
           }
         }
         expect(givens.where((g) => !g).length, greaterThan(0));

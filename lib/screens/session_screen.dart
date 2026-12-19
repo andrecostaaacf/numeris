@@ -700,27 +700,35 @@ class _Choices extends StatelessWidget {
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: BoxConstraints(
+            minHeight: answer.render != null ? 104 : 56,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           alignment: Alignment.center,
           decoration: squircle(18, color: bg),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: big
-                      ? Txt.display(
-                          context,
-                          size: 26,
-                        ).copyWith(color: fg, fontWeight: FontWeight.w500)
-                      : Txt.body(
-                          context,
-                        ).copyWith(color: fg, fontWeight: FontWeight.w500),
+              if (answer.render != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: answer.render!(context, label, fg),
+                )
+              else
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: big
+                        ? Txt.display(
+                            context,
+                            size: 26,
+                          ).copyWith(color: fg, fontWeight: FontWeight.w500)
+                        : Txt.body(
+                            context,
+                          ).copyWith(color: fg, fontWeight: FontWeight.w500),
+                  ),
                 ),
-              ),
               if (icon != null) ...[
                 const SizedBox(width: 8),
                 Icon(icon, size: 18, color: fg),
@@ -742,7 +750,8 @@ class _Choices extends StatelessWidget {
       );
     }
     final twoCols =
-        answer.options.every((o) => o.length <= 14) &&
+        (answer.render != null ||
+            answer.options.every((o) => o.length <= 14)) &&
         answer.options.length == 4;
     if (twoCols) {
       return Column(
@@ -791,7 +800,9 @@ class _Feedback extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 380),
       child: Column(
         children: [
-          if (showAnswer)
+          if (showAnswer &&
+              !(puzzle.answer is ChoiceAnswer &&
+                  (puzzle.answer as ChoiceAnswer).render != null))
             Text.rich(
               TextSpan(
                 children: [
