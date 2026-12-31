@@ -29,6 +29,9 @@ targets remain available, but the web app is the primary distribution target.
 - 19 workouts: curated groups that play several challenges together, filtered
   by words only, numbers only or both, including timed aptitude tests in the
   style of the CCAT and Wonderlic
+- Word cards: think of the answer, tap to flip, tap for the next. English or
+  Portuguese, word first or definition first, in packs of ten that stay in
+  your history to replay (300 words per language)
 - Daily workout: five challenges seeded by date, identical on every device,
   so you can compare scores
 - Duel: pass-and-play, both players get exactly the same puzzles, running

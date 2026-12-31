@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 
+import '../cards/cards.dart';
 import '../challenges/catalog.dart';
 import '../challenges/puzzle.dart';
 import 'session.dart';
@@ -65,6 +66,13 @@ class AppState extends ChangeNotifier {
   String player2 = 'Player 2';
   final Map<String, int> duelWins = {};
 
+  // Word cards.
+  CardLanguage cardLanguage = CardLanguage.english;
+  bool cardWordFirst = true;
+  final Map<CardLanguage, List<CardPack>> cardPacks = {
+    for (final l in CardLanguage.values) l: [],
+  };
+
   int get accuracy =>
       totalAnswered == 0 ? 0 : (totalCorrect * 100 / totalAnswered).round();
 
@@ -116,6 +124,19 @@ class AppState extends ChangeNotifier {
       readMap('skillAnswered', skillAnswered);
       readMap('daily', daily);
       readMap('duelWins', duelWins);
+      cardLanguage =
+          CardLanguage.values.asNameMap()[json['cardLanguage']] ??
+          CardLanguage.english;
+      cardWordFirst = json['cardWordFirst'] as bool? ?? true;
+      final packs = json['cardPacks'];
+      if (packs is Map) {
+        for (final l in CardLanguage.values) {
+          for (final raw in packs[l.name] as List<dynamic>? ?? const []) {
+            final pack = CardPack.fromJson(raw, l);
+            if (pack != null) cardPacks[l]!.add(pack);
+          }
+        }
+      }
       for (final m in json['mistakes'] as List<dynamic>? ?? const []) {
         final parsed = Mistake.fromJson(m);
         if (parsed != null) mistakes.add(parsed);
@@ -151,11 +172,47 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setCardLanguage(CardLanguage value) {
+    cardLanguage = value;
+    _changed();
+  }
+
+  void setCardWordFirst(bool value) {
+    cardWordFirst = value;
+    _changed();
+  }
+
+  /// The pack to carry on with: the unfinished one, or a newly registered
+  /// next one. Null when every pack has been played.
+  CardPack? openNextPack(CardLanguage language) {
+    final packs = cardPacks[language]!;
+    for (final p in packs) {
+      if (!p.finished) return p;
+    }
+    if (packs.length >= language.packCount) return null;
+    final pack = CardPack(number: packs.length + 1, opened: today);
+    packs.add(pack);
+    _changed();
+    return pack;
+  }
+
+  void setPackPosition(CardPack pack, int position) {
+    pack.position = position;
+    _changed();
+  }
+
+  void finishPack(CardPack pack) {
+    pack.plays++;
+    pack.position = 0;
+    _changed();
+  }
+
   void clearMistakes() {
     mistakes.clear();
     _changed();
   }
 
+  /// Word card packs are deliberately kept: they are a permanent record.
   void clearProgress() {
     sessions = 0;
     totalCorrect = 0;
@@ -266,6 +323,12 @@ class AppState extends ChangeNotifier {
       'player1': player1,
       'player2': player2,
       'duelWins': duelWins,
+      'cardLanguage': cardLanguage.name,
+      'cardWordFirst': cardWordFirst,
+      'cardPacks': {
+        for (final e in cardPacks.entries)
+          e.key.name: e.value.map((p) => p.toJson()).toList(),
+      },
       'mistakes': mistakes.map((m) => m.toJson()).toList(),
     });
     try {

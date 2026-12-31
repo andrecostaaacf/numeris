@@ -92,7 +92,7 @@ class SettingsScreen extends StatelessWidget {
       builder: (context) => CupertinoAlertDialog(
         title: const Text('Reset all progress?'),
         content: const Text(
-          'Scores, levels, streaks, duel wins and mistakes will be removed. This cannot be undone.',
+          'Scores, levels, streaks, duel wins and mistakes will be removed. Your word card packs are kept. This cannot be undone.',
         ),
         actions: [
           CupertinoDialogAction(

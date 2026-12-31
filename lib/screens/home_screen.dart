@@ -10,6 +10,7 @@ import '../core/app_state.dart';
 import '../core/session.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'cards_screen.dart';
 import 'duel_page.dart';
 import 'progress_page.dart';
 import 'session_screen.dart';
@@ -384,6 +385,7 @@ class TodayPage extends StatelessWidget {
         Section(
           header: 'Quick start',
           children: [
+            WordCardsRow(state: state),
             ListRow(
               leading: const IconTile(
                 CupertinoIcons.bolt_fill,
@@ -500,6 +502,11 @@ class _LibraryPageState extends State<LibraryPage> {
           ],
         ),
         const SizedBox(height: 22),
+        if (_filter == null || _filter == Skill.words)
+          Section(
+            header: 'Cards',
+            children: [WordCardsRow(state: widget.state)],
+          ),
         for (final skill in skills)
           Section(
             header: skill.label,
